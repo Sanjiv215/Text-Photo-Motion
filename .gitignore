@@ -1,0 +1,5 @@
+.DS_Store
+*.webm
+artifacts/
+scratch/
+node_modules/

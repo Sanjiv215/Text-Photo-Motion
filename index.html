@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text-Photo-Motion — Local Word Mosaic Video Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <div>
+          <h1>Text-Photo-Motion</h1>
+          <p class="subtitle">100% local word-mosaic video studio · No uploads, no external APIs</p>
+        </div>
+      </div>
+      <div class="privacy-pill" title="All image processing and video encoding happen locally in your browser">
+        Offline &amp; Private
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="controls-panel" aria-label="Video customization controls">
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>1. Source Image</h2>
+            <button type="button" id="demoBtn" class="btn btn-ghost btn-sm">Load Demo Portrait</button>
+          </div>
+          <div
+            id="dropZone"
+            class="drop-zone"
+            role="button"
+            tabindex="0"
+            aria-label="Upload an image by clicking or dragging and dropping"
+          >
+            <input
+              type="file"
+              id="fileInput"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              hidden
+            />
+            <p class="drop-title">Drop an image here or <span class="link-accent">browse</span></p>
+            <p class="drop-hint">PNG, JPEG, WebP, GIF, AVIF · Max 25 MB · Stays on device</p>
+            <p id="fileNameLabel" class="file-name">Using: Synthetic Demo Portrait</p>
+          </div>
+          <div id="errorBanner" class="error-banner" role="alert" aria-live="assertive" hidden></div>
+        </section>
+
+        <section class="panel-section">
+          <h2>2. Phrase &amp; Multilingual Words</h2>
+          <label for="phrasePresetSelect" class="field-label">Multilingual Phrase Bank</label>
+          <select id="phrasePresetSelect" class="input-control">
+            <option value="custom">Custom phrase…</option>
+          </select>
+
+          <label for="phraseInput" class="field-label">Hero Opening Phrase</label>
+          <input
+            type="text"
+            id="phraseInput"
+            class="input-control"
+            maxlength="120"
+            value="Every word holds a memory"
+            placeholder="Enter a phrase in any language..."
+          />
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="multilingualToggle" checked />
+            <span>Mix built-in multilingual word bank (Latin, हिन्दी, 日本語, 한국어, العربية, 中文)</span>
+          </label>
+        </section>
+
+        <section class="panel-section">
+          <h2>3. Format &amp; Crop</h2>
+          <div class="grid-2">
+            <div>
+              <label for="aspectSelect" class="field-label">Aspect Ratio</label>
+              <select id="aspectSelect" class="input-control">
+                <option value="9:16" selected>9:16 Portrait</option>
+                <option value="1:1">1:1 Square</option>
+                <option value="16:9">16:9 Landscape</option>
+              </select>
+            </div>
+            <div>
+              <label for="fitSelect" class="field-label">Crop &amp; Fit</label>
+              <select id="fitSelect" class="input-control">
+                <option value="portrait-top" selected>Portrait (Top Focus)</option>
+                <option value="cover">Cover (Center)</option>
+                <option value="contain">Contain (Full Fit)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <h2>4. Mosaic Style &amp; Timing</h2>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="durationInput">Duration</label>
+              <output id="durationVal" for="durationInput">12s</output>
+            </div>
+            <input type="range" id="durationInput" min="4" max="15" step="1" value="12" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="densityInput">Word Density</label>
+              <output id="densityVal" for="densityInput">68%</output>
+            </div>
+            <input type="range" id="densityInput" min="15" max="100" step="1" value="68" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="glowInput">Warm Glow</label>
+              <output id="glowVal" for="glowInput">72%</output>
+            </div>
+            <input type="range" id="glowInput" min="0" max="100" step="1" value="72" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="colorBlendInput">Source Color Blend</label>
+              <output id="colorBlendVal" for="colorBlendInput">78%</output>
+            </div>
+            <input type="range" id="colorBlendInput" min="0" max="100" step="1" value="78" />
+          </div>
+        </section>
+
+        <section class="panel-section export-section">
+          <h2>5. Export Video</h2>
+          <div class="export-actions">
+            <button type="button" id="exportBtn" class="btn btn-primary">
+              Export Silent WebM
+            </button>
+            <button type="button" id="cancelExportBtn" class="btn btn-danger" hidden>
+              Cancel
+            </button>
+          </div>
+          <div id="progressWrap" class="progress-wrap" hidden>
+            <progress id="exportProgress" max="100" value="0"></progress>
+            <span id="exportStatus" class="export-status" aria-live="polite">Preparing…</span>
+          </div>
+          <a id="downloadLink" class="download-link" hidden download="text-photo-motion.webm">
+            Download WebM Video
+          </a>
+        </section>
+      </aside>
+
+      <section class="stage-panel" aria-label="Canvas preview and playback">
+        <div class="stage-meta">
+          <span id="phaseBadge" class="phase-badge">Phase: Intro</span>
+          <span id="resolutionBadge" class="res-badge">720 × 1280 · 0 words</span>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="previewCanvas" width="720" height="1280" aria-label="Word mosaic animation preview"></canvas>
+        </div>
+
+        <div class="transport-bar">
+          <div class="transport-buttons">
+            <button type="button" id="playPauseBtn" class="btn btn-secondary">Pause</button>
+            <button type="button" id="replayBtn" class="btn btn-ghost">Replay</button>
+          </div>
+          <div class="timeline-wrap">
+            <label for="timelineInput" class="sr-only">Animation timeline</label>
+            <input type="range" id="timelineInput" min="0" max="12" step="0.05" value="0" />
+            <span id="timeReadout" class="time-readout">0.0s / 12.0s</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="src/core.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/exporter.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
