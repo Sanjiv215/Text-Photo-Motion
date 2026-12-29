@@ -178,6 +178,10 @@
 
   function handleUploadedFile(file) {
     if (isExporting()) return;
+    // Every explicit selection supersedes an older read or decode, even if
+    // the newer file is rejected. Otherwise a stale callback can replace
+    // the visible image after the user's latest choice failed validation.
+    abortPendingFileRead();
     clearError();
     const validation = core.validateImageFile(file);
     if (!validation.ok) {
@@ -185,7 +189,6 @@
       return;
     }
 
-    abortPendingFileRead();
     const token = imageLoadToken;
     const reader = new FileReader();
     activeFileReader = reader;

@@ -574,4 +574,43 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   elements.get('cancelExportBtn').dispatchEvent('click');
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(previewFrames.size, 0, 'cancelled export preserves paused playback');
+
+  // A rejected newer selection must supersede any older pending caption/image.
+  elements.get('fileInput').dispatchEvent('change', {
+    target: { files: [{ name: 'older.png', type: 'image/png', size: 1024 }] }
+  });
+  const olderReader = createdReaders[createdReaders.length - 1];
+  elements.get('fileInput').dispatchEvent('change', {
+    target: { files: [{ name: 'newer.pdf', type: 'application/pdf', size: 1024 }] }
+  });
+  assert.equal(olderReader.aborted, true);
+  assert.match(elements.get('errorBanner').textContent, /Unsupported file format/);
+  olderReader.onload();
+  assert.equal(createdImages.length, 0);
+  assert.equal(elements.get('fileNameLabel').textContent, 'Using: Synthetic Demo Portrait');
+
+  // A FileReader can already be done while the Image decode is still pending.
+  elements.get('fileInput').dispatchEvent('change', {
+    target: { files: [{ name: 'pending.png', type: 'image/png', size: 1024 }] }
+  });
+  createdReaders[createdReaders.length - 1].onload();
+  assert.equal(createdImages.length, 1);
+  const pendingImage = createdImages[0];
+  elements.get('dropZone').dispatchEvent('drop', {
+    dataTransfer: { files: [{ name: 'empty.png', type: 'image/png', size: 0 }] }
+  });
+  assert.match(elements.get('errorBanner').textContent, /empty/);
+  pendingImage.onload();
+  assert.equal(elements.get('fileNameLabel').textContent, 'Using: Synthetic Demo Portrait');
+  assert.equal(previewFrames.size, 0);
+
+  // A subsequent valid image still loads and restarts playback normally.
+  elements.get('fileInput').dispatchEvent('change', {
+    target: { files: [{ name: 'latest.png', type: 'image/png', size: 1024 }] }
+  });
+  createdReaders[createdReaders.length - 1].onload();
+  createdImages[createdImages.length - 1].onload();
+  assert.equal(elements.get('fileNameLabel').textContent, 'Loaded: latest.png (640×640)');
+  assert.equal(elements.get('errorBanner').hidden, true);
+  assert.equal(previewFrames.size, 1);
 });
