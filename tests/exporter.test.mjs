@@ -404,6 +404,17 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
     }
   }
 
+  const previewFrames = new Map();
+  let nextPreviewId = 1;
+  let previewNow = 0;
+  function advancePreview(ms) {
+    previewNow += ms;
+    const entry = previewFrames.entries().next().value;
+    assert.ok(entry, 'an animation frame should be pending');
+    previewFrames.delete(entry[0]);
+    entry[1](previewNow);
+  }
+
   const sandbox = {
     console,
     Math,
@@ -419,9 +430,13 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
     Error,
     DOMException,
     AbortController,
-    performance: { now: () => 0 },
-    requestAnimationFrame: () => 1,
-    cancelAnimationFrame: () => {},
+    performance: { now: () => previewNow },
+    requestAnimationFrame: (frame) => {
+      const id = nextPreviewId++;
+      previewFrames.set(id, frame);
+      return id;
+    },
+    cancelAnimationFrame: (id) => previewFrames.delete(id),
     URL: {
       createObjectURL: () => 'blob:fake-url',
       revokeObjectURL: () => {}
@@ -459,6 +474,26 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
 
   vm.runInContext(fs.readFileSync(path.join(rootDir, 'src/app.js'), 'utf8'), sandbox);
 
+  // Idle previews must not continuously schedule frames.
+  assert.equal(previewFrames.size, 1);
+  elements.get('playPauseBtn').dispatchEvent('click');
+  assert.equal(previewFrames.size, 0, 'pause cancels queued preview work');
+  elements.get('playPauseBtn').dispatchEvent('click');
+  assert.equal(previewFrames.size, 1, 'play resumes exactly one frame');
+
+  elements.get('timelineInput').value = '5.95';
+  elements.get('timelineInput').dispatchEvent('input');
+  assert.equal(previewFrames.size, 0, 'scrubbing pauses preview work');
+  elements.get('playPauseBtn').dispatchEvent('click');
+  assert.equal(previewFrames.size, 1);
+  advancePreview(100);
+  assert.equal(elements.get('playPauseBtn').textContent, 'Play');
+  assert.equal(previewFrames.size, 0, 'finished playback stays idle');
+
+  elements.get('replayBtn').dispatchEvent('click');
+  elements.get('replayBtn').dispatchEvent('click');
+  assert.equal(previewFrames.size, 1, 'replay never creates duplicate loops');
+
   // Start an async file upload right before export
   elements.get('fileInput').dispatchEvent('change', {
     target: {
@@ -472,6 +507,7 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   elements.get('exportBtn').dispatchEvent('click');
   assert.equal(exportCalls.length, 1);
   assert.equal(createdReaders[0].aborted, true);
+  assert.equal(previewFrames.size, 0, 'export pauses the preview loop');
 
   // Verify all mutating controls are disabled during export
   for (const id of [
@@ -530,4 +566,12 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   assert.equal(elements.get('dropZone').getAttribute('aria-disabled'), 'false');
   assert.equal(elements.get('dropZone').classList.contains('is-disabled'), false);
   assert.equal(elements.get('exportStatus').textContent, 'Export cancelled.');
+  assert.equal(previewFrames.size, 1, 'cancelled export restores active playback');
+  elements.get('playPauseBtn').dispatchEvent('click');
+  assert.equal(previewFrames.size, 0);
+  elements.get('exportBtn').dispatchEvent('click');
+  assert.equal(exportCalls.length, 2);
+  elements.get('cancelExportBtn').dispatchEvent('click');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(previewFrames.size, 0, 'cancelled export preserves paused playback');
 });

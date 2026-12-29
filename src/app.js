@@ -46,7 +46,7 @@
   let currentTime = 0;
   let isPlaying = true;
   let lastFrameMs = 0;
-  let rafId = 0;
+  let rafId = null;
   let exportAbortController = null;
   let lastObjectUrl = null;
   let imageLoadToken = 0;
@@ -129,25 +129,35 @@
     els.timeReadout.textContent = `${currentTime.toFixed(1)}s / ${duration.toFixed(1)}s`;
   }
 
+  function stopPlaybackLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
   function startPlaybackLoop() {
-    if (rafId) cancelAnimationFrame(rafId);
+    if (rafId !== null || !isPlaying || isExporting()) return;
     lastFrameMs = performance.now();
 
     const step = (now) => {
+      rafId = null;
+      if (!isPlaying || isExporting()) return;
+
       const dt = Math.min(0.1, (now - lastFrameMs) / 1000);
       lastFrameMs = now;
-
-      if (isPlaying && !exportAbortController) {
-        const duration = Number(els.durationInput.value);
-        currentTime += dt;
-        if (currentTime >= duration) {
-          currentTime = duration;
-          isPlaying = false;
-          els.playPauseBtn.textContent = 'Play';
-        }
-        drawCurrentFrame();
+      const duration = Number(els.durationInput.value);
+      currentTime += dt;
+      if (currentTime >= duration) {
+        currentTime = duration;
+        isPlaying = false;
+        els.playPauseBtn.textContent = 'Play';
       }
-      rafId = requestAnimationFrame(step);
+      drawCurrentFrame();
+
+      if (isPlaying && !isExporting()) {
+        rafId = requestAnimationFrame(step);
+      }
     };
 
     rafId = requestAnimationFrame(step);
@@ -163,6 +173,7 @@
     isPlaying = true;
     els.playPauseBtn.textContent = 'Pause';
     rebuildMosaic();
+    startPlaybackLoop();
   }
 
   function handleUploadedFile(file) {
@@ -196,6 +207,7 @@
         isPlaying = true;
         els.playPauseBtn.textContent = 'Pause';
         rebuildMosaic();
+        startPlaybackLoop();
       };
       img.onerror = () => {
         if (token !== imageLoadToken || isExporting()) return;
@@ -279,6 +291,7 @@
     exportRenderer.prepare(snapshotImage, frozenConfig);
 
     exportAbortController = new AbortController();
+    stopPlaybackLoop();
     setExportBusy(true);
     els.exportProgress.value = 0;
     els.exportStatus.textContent = 'Encoding WebM frames locally (0%)…';
@@ -316,6 +329,7 @@
       exportAbortController = null;
       setExportBusy(false);
       drawCurrentFrame();
+      startPlaybackLoop();
     }
   }
 
@@ -400,6 +414,11 @@
       }
       isPlaying = !isPlaying;
       els.playPauseBtn.textContent = isPlaying ? 'Pause' : 'Play';
+      if (isPlaying) {
+        startPlaybackLoop();
+      } else {
+        stopPlaybackLoop();
+      }
     });
 
     els.replayBtn.addEventListener('click', () => {
@@ -408,11 +427,13 @@
       isPlaying = true;
       els.playPauseBtn.textContent = 'Pause';
       drawCurrentFrame();
+      startPlaybackLoop();
     });
 
     els.timelineInput.addEventListener('input', () => {
       if (isExporting()) return;
       isPlaying = false;
+      stopPlaybackLoop();
       els.playPauseBtn.textContent = 'Play';
       currentTime = Number(els.timelineInput.value);
       drawCurrentFrame();
@@ -438,5 +459,4 @@
   syncOutputs();
   wireEvents();
   loadDemoPortrait();
-  startPlaybackLoop();
 })(typeof globalThis !== 'undefined' ? globalThis : this);
