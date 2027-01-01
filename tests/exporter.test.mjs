@@ -614,3 +614,27 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   assert.equal(elements.get('errorBanner').hidden, true);
   assert.equal(previewFrames.size, 1);
 });
+
+test('invalid recording duration or frame rate is rejected before acquiring capture stream', async () => {
+  for (const settings of [
+    { duration: Infinity, fps: 30 },
+    { duration: 4, fps: 0 },
+    { duration: 4, fps: NaN },
+    { duration: 4, fps: Infinity }
+  ]) {
+    const env = createExportEnv();
+    try {
+      let captures = 0;
+      const capture = env.canvas.captureStream;
+      env.canvas.captureStream = () => { captures++; return capture(); };
+      const ac = new AbortController();
+      const result = exporter.exportWebMVideo({
+        canvas: env.canvas, renderer: { renderFrame() {} }, ...settings, signal: ac.signal
+      });
+      ac.abort(); // Also settles the operation if an invalid value was inadvertently accepted.
+      await assert.rejects(result, /finite positive/);
+      assert.equal(captures, 0);
+      assert.equal(env.rafQueue.size, 0);
+    } finally { env.restore(); }
+  }
+});

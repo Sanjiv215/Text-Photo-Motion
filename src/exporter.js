@@ -36,8 +36,11 @@
     if (!renderer || typeof renderer.renderFrame !== 'function') {
       throw new Error('A valid frame renderer is required for video export.');
     }
-    if (typeof duration !== 'number' || Number.isNaN(duration) || duration <= 0) {
-      throw new Error('Export duration must be a positive number.');
+    if (!Number.isFinite(duration) || duration <= 0) {
+      throw new Error('Export duration must be a finite positive number.');
+    }
+    if (!Number.isFinite(fps) || fps <= 0) {
+      throw new Error('Export frame rate must be a finite positive number.');
     }
 
     const mimeType = pickSupportedMimeType();
