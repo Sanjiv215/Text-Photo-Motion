@@ -311,7 +311,7 @@ function createElementMock(id, initial = {}) {
     },
     dispatchEvent(type, event = {}) {
       const fns = listeners.get(type) || [];
-      fns.forEach((fn) => fn({ preventDefault() {}, target: this, ...event }));
+      return fns.map((fn) => fn({ preventDefault() {}, target: this, ...event }));
     },
     click() {
       this.clicked = (this.clicked || 0) + 1;
@@ -613,6 +613,23 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   assert.equal(elements.get('fileNameLabel').textContent, 'Loaded: latest.png (640×640)');
   assert.equal(elements.get('errorBanner').hidden, true);
   assert.equal(previewFrames.size, 1);
+
+  // Save one successful export, then simulate a later renderer preparation failure.
+  const [firstExport] = elements.get('exportBtn').dispatchEvent('click');
+  pendingExportResolve.resolve({ blob: new Blob(['frames']) });
+  await firstExport;
+  assert.equal(elements.get('downloadLink').hidden, false);
+  const lastHref = elements.get('downloadLink').href;
+  const prepare = sandbox.TextPhotoRenderer.WordMosaicRenderer.prototype.prepare;
+  sandbox.TextPhotoRenderer.WordMosaicRenderer.prototype.prepare = function () { throw new Error('sampling unavailable'); };
+  const [failedExport] = elements.get('exportBtn').dispatchEvent('click');
+  await assert.doesNotReject(failedExport);
+  assert.match(elements.get('errorBanner').textContent, /sampling unavailable/);
+  assert.equal(elements.get('downloadLink').hidden, false, 'existing download remains usable');
+  assert.equal(elements.get('downloadLink').href, lastHref);
+  assert.equal(elements.get('exportBtn').disabled, false);
+  assert.equal(previewFrames.size, 1);
+  sandbox.TextPhotoRenderer.WordMosaicRenderer.prototype.prepare = prepare;
 });
 
 test('invalid recording duration or frame rate is rejected before acquiring capture stream', async () => {

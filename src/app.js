@@ -275,23 +275,27 @@
       return;
     }
 
-    // Invalidate any in-flight FileReader/Image decode before freezing inputs
-    abortPendingFileRead();
+    const frozenConfig = Object.freeze({ ...cfg });
+    const snapshotImage = currentImage;
+    const ratioSpec = core.ASPECT_RATIOS[frozenConfig.aspectRatio];
+    let exportRenderer;
+    try {
+      exportRenderer = new rendererApi.WordMosaicRenderer();
+      exportRenderer.prepare(snapshotImage, frozenConfig);
+    } catch (err) {
+      showError(err ? err.message : 'Unable to prepare video export.');
+      return;
+    }
 
+    // Only clear the previous download and pending upload once preparation succeeds.
+    abortPendingFileRead();
     if (lastObjectUrl) {
       URL.revokeObjectURL(lastObjectUrl);
       lastObjectUrl = null;
     }
     els.downloadLink.hidden = true;
-
-    const frozenConfig = Object.freeze({ ...cfg });
-    const snapshotImage = currentImage;
-    const ratioSpec = core.ASPECT_RATIOS[frozenConfig.aspectRatio];
     els.previewCanvas.width = ratioSpec.width;
     els.previewCanvas.height = ratioSpec.height;
-
-    const exportRenderer = new rendererApi.WordMosaicRenderer();
-    exportRenderer.prepare(snapshotImage, frozenConfig);
 
     exportAbortController = new AbortController();
     stopPlaybackLoop();
