@@ -647,6 +647,23 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   await navigatingExport;
   assert.equal(aborted, true, 'navigation must stop the active export');
   assert.equal(previewFrames.size, 0, 'navigation must not restart the stopped animation');
+
+  // Loading a new demo under reduced-motion preferences must not auto-animate.
+  windowListeners.get('pageshow')({ persisted: true });
+  sandbox.window.matchMedia = () => ({ matches: true });
+  elements.get('demoBtn').dispatchEvent('click');
+  assert.equal(previewFrames.size, 0, 'reduced motion prevents automatic playback');
+  assert.equal(elements.get('playPauseBtn').textContent, 'Play');
+  assert.equal(elements.get('phaseBadge').textContent, 'Phase: Portrait');
+  elements.get('fileInput').dispatchEvent('change', {
+    target: { files: [{ name: 'reduced.png', type: 'image/png', size: 1024 }] }
+  });
+  createdReaders[createdReaders.length - 1].onload();
+  createdImages[createdImages.length - 1].onload();
+  assert.equal(elements.get('fileNameLabel').textContent, 'Loaded: reduced.png (640×640)');
+  assert.equal(previewFrames.size, 0, 'reduced motion also applies to uploaded images');
+  elements.get('playPauseBtn').dispatchEvent('click');
+  assert.equal(previewFrames.size, 1, 'explicit play remains available');
 });
 
 test('invalid recording duration or frame rate is rejected before acquiring capture stream', async () => {

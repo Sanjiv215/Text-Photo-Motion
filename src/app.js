@@ -164,15 +164,22 @@
     rafId = requestAnimationFrame(step);
   }
 
+  function resetPreviewForImage() {
+    const reducedMotion = typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    isPlaying = !reducedMotion;
+    currentTime = reducedMotion ? Number(els.durationInput.value) : 0;
+    els.playPauseBtn.textContent = isPlaying ? 'Pause' : 'Play';
+    if (!isPlaying) stopPlaybackLoop();
+  }
+
   function loadDemoPortrait() {
     if (isExporting()) return;
     abortPendingFileRead();
     clearError();
     currentImage = rendererApi.createSyntheticDemoCanvas(720, 900);
     els.fileNameLabel.textContent = 'Using: Synthetic Demo Portrait';
-    currentTime = 0;
-    isPlaying = true;
-    els.playPauseBtn.textContent = 'Pause';
+    resetPreviewForImage();
     rebuildMosaic();
     startPlaybackLoop();
   }
@@ -207,9 +214,7 @@
         }
         currentImage = img;
         els.fileNameLabel.textContent = `Loaded: ${file.name} (${img.naturalWidth}×${img.naturalHeight})`;
-        currentTime = 0;
-        isPlaying = true;
-        els.playPauseBtn.textContent = 'Pause';
+        resetPreviewForImage();
         rebuildMosaic();
         startPlaybackLoop();
       };
