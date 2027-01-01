@@ -381,6 +381,7 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   let exportCalls = [];
   let createdReaders = [];
   let createdImages = [];
+  const windowListeners = new Map(), revokedUrls = [];
 
   class FakeFileReader {
     constructor() {
@@ -439,7 +440,7 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
     cancelAnimationFrame: (id) => previewFrames.delete(id),
     URL: {
       createObjectURL: () => 'blob:fake-url',
-      revokeObjectURL: () => {}
+      revokeObjectURL: (url) => revokedUrls.push(url)
     },
     FileReader: FakeFileReader,
     Image: FakeImage,
@@ -448,7 +449,7 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
       createElement: (tag) => createElementMock(tag)
     },
     window: {
-      addEventListener() {}
+      addEventListener(type, fn) { windowListeners.set(type, fn); }
     }
   };
   sandbox.globalThis = sandbox;
@@ -630,6 +631,22 @@ test('app lifecycle freezes export inputs, blocks mid-export mutations & stale a
   assert.equal(elements.get('exportBtn').disabled, false);
   assert.equal(previewFrames.size, 1);
   sandbox.TextPhotoRenderer.WordMosaicRenderer.prototype.prepare = prepare;
+  const revokedBeforeCache = revokedUrls.length;
+  windowListeners.get('pagehide')({ persisted: true });
+  assert.equal(revokedUrls.length, revokedBeforeCache, 'cached pages must retain their download URL');
+  assert.equal(previewFrames.size, 0);
+  windowListeners.get('pageshow')({ persisted: true });
+  assert.equal(previewFrames.size, 1);
+
+  const [navigatingExport] = elements.get('exportBtn').dispatchEvent('click');
+  const active = pendingExportResolve;
+  windowListeners.get('pagehide')({ persisted: false });
+  // If navigation failed to abort capture, settle the test stream without waiting.
+  const aborted = active.signal.aborted;
+  if (!aborted) active.reject(new DOMException('Test cleanup', 'AbortError'));
+  await navigatingExport;
+  assert.equal(aborted, true, 'navigation must stop the active export');
+  assert.equal(previewFrames.size, 0, 'navigation must not restart the stopped animation');
 });
 
 test('invalid recording duration or frame rate is rejected before acquiring capture stream', async () => {

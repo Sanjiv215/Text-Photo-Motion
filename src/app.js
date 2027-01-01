@@ -51,6 +51,7 @@
   let lastObjectUrl = null;
   let imageLoadToken = 0;
   let activeFileReader = null;
+  let pageSuspended = false;
 
   function isExporting() {
     return Boolean(exportAbortController);
@@ -137,7 +138,7 @@
   }
 
   function startPlaybackLoop() {
-    if (rafId !== null || !isPlaying || isExporting()) return;
+    if (rafId !== null || !isPlaying || isExporting() || pageSuspended) return;
     lastFrameMs = performance.now();
 
     const step = (now) => {
@@ -453,11 +454,18 @@
       }
     });
 
-    window.addEventListener('pagehide', () => {
-      if (lastObjectUrl) {
+    window.addEventListener('pagehide', (event) => {
+      pageSuspended = true;
+      stopPlaybackLoop();
+      if (exportAbortController) exportAbortController.abort();
+      if (!event.persisted && lastObjectUrl) {
         URL.revokeObjectURL(lastObjectUrl);
         lastObjectUrl = null;
       }
+    });
+    window.addEventListener('pageshow', () => {
+      pageSuspended = false;
+      startPlaybackLoop();
     });
   }
 
