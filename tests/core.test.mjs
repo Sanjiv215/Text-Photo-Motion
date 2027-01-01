@@ -97,3 +97,16 @@ test('validation rejects invalid files, oversized files, and out-of-range config
   assert.equal(core.validateConfig({ duration: 10, aspectRatio: '4:3', fitMode: 'cover', density: 50 }).ok, false);
   assert.equal(core.validateConfig({ duration: 10, aspectRatio: '9:16', fitMode: 'portrait-top', density: 60 }).ok, true);
 });
+
+test('invalid numerical preview settings cannot propagate NaN or infinity into the renderer', () => {
+  const valid = { duration: 8, aspectRatio: '9:16', fitMode: 'cover', density: 60, glow: 70, colorBlend: 80 };
+  for (const key of ['density', 'glow', 'colorBlend']) {
+    for (const value of [NaN, Infinity, -Infinity, -1, 101]) {
+      assert.equal(core.validateConfig({ ...valid, [key]: value }).ok, false, key + ': ' + value);
+    }
+  }
+  assert.equal(core.validateConfig({ ...valid, glow: 0, colorBlend: 100 }).ok, true);
+  for (const dimension of [NaN, Infinity]) {
+    assert.throws(() => core.computeCropRect(dimension, 100, 100, 100), /finite positive/);
+  }
+});

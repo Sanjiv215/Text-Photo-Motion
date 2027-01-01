@@ -155,8 +155,13 @@
     if (!['cover', 'contain', 'portrait-top'].includes(cfg.fitMode)) {
       return { ok: false, error: 'Unsupported crop/fit mode.' };
     }
-    if (typeof cfg.density !== 'number' || cfg.density < 1 || cfg.density > 100) {
+    if (!Number.isFinite(cfg.density) || cfg.density < 1 || cfg.density > 100) {
       return { ok: false, error: 'Word density must be between 1 and 100.' };
+    }
+    for (const [key, label] of [['glow', 'Glow'], ['colorBlend', 'Color blend']]) {
+      if (cfg[key] != null && (!Number.isFinite(cfg[key]) || cfg[key] < 0 || cfg[key] > 100)) {
+        return { ok: false, error: label + ' must be between 0 and 100.' };
+      }
     }
     return { ok: true };
   }
@@ -165,8 +170,8 @@
    * Computes source and destination rectangles for cover, portrait-top, and contain modes.
    */
   function computeCropRect(srcW, srcH, dstW, dstH, fitMode = 'portrait-top') {
-    if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
-      throw new Error('Image and canvas dimensions must be positive.');
+    if (![srcW, srcH, dstW, dstH].every(value => Number.isFinite(value) && value > 0)) {
+      throw new Error('Image and canvas dimensions must be finite positive numbers.');
     }
     const srcAspect = srcW / srcH;
     const dstAspect = dstW / dstH;
